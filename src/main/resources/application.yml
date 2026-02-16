@@ -1,0 +1,114 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: airport-lookup-service
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+
+# Application configuration
+app:
+  provider:
+    aviation-api:
+      base-url: ${AVIATION_API_BASE_URL:https://api.aviationapi.com/v1}
+  http:
+    connect-timeout-ms: ${AVIATION_API_CONNECT_TIMEOUT_MS:1000}
+    read-timeout-ms: ${AVIATION_API_TIMEOUT_MS:2500}
+  resilience:
+    retry:
+      max-attempts: ${RESILIENCE_RETRY_MAX_ATTEMPTS:3}
+      backoff-ms: ${RESILIENCE_RETRY_BACKOFF_MS:500}
+    circuit-breaker:
+      failure-rate-threshold: ${RESILIENCE_CB_FAILURE_RATE:75}
+      sliding-window-size: ${RESILIENCE_CB_WINDOW_SIZE:40}
+      wait-duration-open-ms: ${RESILIENCE_CB_WAIT_MS:30000}
+      half-open-calls: ${RESILIENCE_CB_HALF_OPEN_CALLS:10}
+    rate-limiter:
+      limit-for-period: ${RESILIENCE_RL_LIMIT:50}
+      limit-refresh-period-ms: ${RESILIENCE_RL_REFRESH_MS:1000}
+      timeout-ms: ${RESILIENCE_RL_TIMEOUT_MS:500}
+  otel:
+    enabled: ${OTEL_ENABLED:false}
+  cache:
+    enabled: ${CACHE_ENABLED:true}
+    ttl-seconds: ${CACHE_TTL_SECONDS:600}
+    max-size: ${CACHE_MAX_SIZE:1000}
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus,info
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+        enabled: ${app.otel.enabled}
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  tracing:
+    enabled: ${app.otel.enabled}
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_PROBABILITY:1.0}
+
+# Resilience4j config
+resilience4j:
+  retry:
+    instances:
+      aviationApi:
+        maxAttempts: ${app.resilience.retry.max-attempts}
+        waitDuration: ${app.resilience.retry.backoff-ms}ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        enableRandomizedWait: true
+        randomizedWaitFactor: 0.5
+        retryExceptions:
+          - java.util.concurrent.TimeoutException
+          - java.net.ConnectException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - com.airportlookup.error.UpstreamServerException
+        ignoreExceptions:
+          - com.airportlookup.error.AirportNotFoundException
+          - com.airportlookup.error.InvalidIcaoException
+  circuitbreaker:
+    instances:
+      aviationApi:
+        registerHealthIndicator: true
+        failureRateThreshold: ${app.resilience.circuit-breaker.failure-rate-threshold}
+        slidingWindowSize: ${app.resilience.circuit-breaker.sliding-window-size}
+        slidingWindowType: COUNT_BASED
+        waitDurationInOpenState: ${app.resilience.circuit-breaker.wait-duration-open-ms}ms
+        permittedNumberOfCallsInHalfOpenState: ${app.resilience.circuit-breaker.half-open-calls}
+        minimumNumberOfCalls: 5
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+  ratelimiter:
+    instances:
+      aviationApi:
+        limitForPeriod: ${app.resilience.rate-limiter.limit-for-period}
+        limitRefreshPeriod: ${app.resilience.rate-limiter.limit-refresh-period-ms}ms
+        timeoutDuration: ${app.resilience.rate-limiter.timeout-ms}ms
+
+# Logging
+logging:
+  level:
+    com.airportlookup: DEBUG
+    io.github.resilience4j: DEBUG
+  pattern:
+    console: "%d{ISO8601} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"
+
+# OpenAPI
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

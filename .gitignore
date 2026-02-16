@@ -1,0 +1,29 @@
+build/
+.gradle/
+out/
+
+*.class
+*.jar
+*.war
+*.ear
+# Allow Gradle wrapper jar (must come after *.jar)
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+
+# Env / secrets
+.env
+
+# Logs
+*.log
+
+# Claude Code
+.claude/
