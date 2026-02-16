@@ -1,0 +1,12 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+
+app:
+  otel:
+    enabled: false
+
+logging:
+  level:
+    com.airportlookup: DEBUG
+    org.springframework.web: DEBUG
